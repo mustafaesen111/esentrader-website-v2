@@ -1,0 +1,267 @@
+{% extends "base.html" %}
+
+{% block title %}Stock Ranks – ESEN Global Invest{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+
+    <div class="text-center mb-4">
+        <h1 class="display-6 fw-semibold text-light">Stock Ranks</h1>
+        <p class="text-muted">
+            ESEN core universe – quantitative &amp; qualitative rankings for portfolio candidates.
+            Default view: highest portfolio allocation first.
+        </p>
+    </div>
+
+    <!-- Filter row -->
+    <div class="row mb-3">
+        <div class="col-md-4">
+            <label class="form-label text-light small mb-1">Filter by symbol</label>
+            <input id="symbolFilter" type="text" class="form-control form-control-sm bg-dark text-light border-secondary"
+                   placeholder="e.g. NVDA, MSFT, GLDM" autocomplete="off">
+        </div>
+        <div class="col-md-8 d-flex align-items-end justify-content-end">
+            <span id="stockCount" class="text-secondary small me-3"></span>
+            <span class="text-secondary small">
+                Click column headers to sort. Numbers toggle ascending / descending.
+            </span>
+        </div>
+    </div>
+
+    <!-- TABLE WRAPPER (same style as portfolio) -->
+    <div class="esen-table-wrapper">
+        <div class="esen-table-inner">
+            <table class="table table-sm mb-0 esen-table" id="stocksTable">
+                <thead>
+                    <tr>
+                        <th data-key="index" class="sortable">#</th>
+                        <th data-key="symbol" class="sortable">Symbol</th>
+                        <th data-key="alloc" class="sortable text-end">Alloc %</th>
+                        <th data-key="marketValue" class="sortable text-end">Market Value $</th>
+                        <th data-key="qty" class="sortable text-end">Qty</th>
+                        <th data-key="avgPrice" class="sortable text-end">Avg Price</th>
+                        <th data-key="lastPrice" class="sortable text-end">Last Price</th>
+                        <th data-key="plDollar" class="sortable text-end">P/L $</th>
+                        <th data-key="plPct" class="sortable text-end">P/L %</th>
+                    </tr>
+                </thead>
+                <tbody id="stocksTableBody">
+                    <!-- JS ile doldurulacak -->
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Debug JSON (geçici, geliştirme için) -->
+    <div class="mt-4">
+        <p class="small text-secondary mb-1">Debug JSON (geçici, sadece geliştirme için):</p>
+        <pre id="debugJson"
+             class="bg-black text-success small p-3 rounded-3"
+             style="max-height: 260px; overflow:auto;"></pre>
+    </div>
+</div>
+
+<style>
+    /* Portföy tablosundaki ile birebir aynı stil */
+
+    body {
+        background-color: #020617; /* lacivert koyu zemin */
+    }
+
+    .esen-table-wrapper {
+        background: radial-gradient(circle at top left, #1f2937 0, #020617 55%, #020617 100%);
+        border-radius: 18px;
+        padding: 1.25rem 1.5rem;
+        box-shadow: 0 18px 45px rgba(0,0,0,0.55);
+        border: 1px solid rgba(148,163,184,0.3);
+        overflow: hidden;
+    }
+
+    .esen-table-inner {
+        overflow-x: auto;
+    }
+
+    .esen-table thead th {
+        background: #020617;
+        color: #e5e7eb;
+        border-bottom: 1px solid rgba(148,163,184,0.4);
+        font-size: 0.8rem;
+        text-transform: uppercase;
+        letter-spacing: .06em;
+        white-space: nowrap;
+    }
+
+    .esen-table tbody td {
+        background: #020617;
+        color: #f9fafb;
+        border-top: 1px solid rgba(31,41,55,0.9);
+        font-size: 0.85rem;
+        vertical-align: middle;
+        white-space: nowrap;
+    }
+
+    .esen-table tbody tr:nth-child(even) td {
+        background: #030712;
+    }
+
+    .esen-table tbody tr:hover td {
+        background: #111827;
+    }
+
+    .sortable {
+        cursor: pointer;
+        user-select: none;
+    }
+    .sortable::after {
+        content: " ▾";
+        opacity: 0.35;
+        font-size: 0.7rem;
+    }
+    .sortable.sorted-asc::after {
+        content: " ▲";
+        opacity: 0.9;
+    }
+    .sortable.sorted-desc::after {
+        content: " ▼";
+        opacity: 0.9;
+    }
+</style>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const tbody       = document.getElementById("stocksTableBody");
+    const debugPre    = document.getElementById("debugJson");
+    const filterInput = document.getElementById("symbolFilter");
+    const countLabel  = document.getElementById("stockCount");
+    const headers     = document.querySelectorAll("#stocksTable thead th.sortable");
+
+    let rows = [];          // ham veri
+    let currentSort = { key: "alloc", dir: "desc" }; // default: en yüksek alloc önde
+
+    // 1) API'den portföy verisini çek
+    fetch("/api/portfolio")
+        .then(res => res.json())
+        .then(json => {
+            debugPre.textContent = JSON.stringify(json, null, 2);
+
+            const root = json.positions || {};
+            const remote = root.remote || root;
+            const positions = remote.positions || [];
+
+            if (!Array.isArray(positions) || positions.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="9" class="text-center text-secondary py-4">No positions found.</td></tr>';
+                countLabel.textContent = "0 symbols";
+                return;
+            }
+
+            const totalMV = positions.reduce((sum, p) => sum + (p.marketValue || p.market_value || 0), 0);
+
+            rows = positions.map((p) => {
+                const symbol = p.symbol || p.localSymbol || p.conId || "-";
+                const mv     = p.marketValue || p.market_value || 0;
+                const qty    = p.position || p.qty || 0;
+                const avg    = p.avgCost || p.avg_cost || 0;
+                const last   = qty ? (mv / qty) : 0;
+
+                const alloc = totalMV > 0 ? (mv / totalMV * 100) : 0;
+
+                return {
+                    symbol,
+                    alloc,
+                    marketValue: mv,
+                    qty,
+                    avgPrice: avg,
+                    lastPrice: last,
+                    plDollar: 0,   // şimdilik 0 – ileride gerçek P/L bağlarız
+                    plPct:    0
+                };
+            });
+
+            applySortFilterRender();
+        })
+        .catch(err => {
+            debugPre.textContent = "Error:\n" + err;
+            tbody.innerHTML =
+                '<tr><td colspan="9" class="text-center text-danger py-4">Error loading data from /api/portfolio</td></tr>';
+            countLabel.textContent = "";
+        });
+
+    // 2) Filtreleme
+    filterInput.addEventListener("input", () => {
+        applySortFilterRender();
+    });
+
+    // 3) Sıralama başlıkları
+    headers.forEach(th => {
+        th.addEventListener("click", () => {
+            const key = th.getAttribute("data-key");
+            if (!key) return;
+
+            if (currentSort.key === key) {
+                currentSort.dir = currentSort.dir === "asc" ? "desc" : "asc";
+            } else {
+                currentSort.key = key;
+                currentSort.dir = key === "symbol" ? "asc" : "desc";
+            }
+
+            headers.forEach(h => h.classList.remove("sorted-asc", "sorted-desc"));
+            th.classList.add(currentSort.dir === "asc" ? "sorted-asc" : "sorted-desc");
+
+            applySortFilterRender();
+        });
+    });
+
+    function applySortFilterRender() {
+        let filtered = [...rows];
+
+        const query = filterInput.value.trim().toUpperCase();
+        if (query) {
+            filtered = filtered.filter(r => r.symbol && r.symbol.toUpperCase().includes(query));
+        }
+
+        filtered.sort((a, b) => {
+            const key = currentSort.key;
+            let va = a[key];
+            let vb = b[key];
+
+            if (typeof va === "string") va = va.toUpperCase();
+            if (typeof vb === "string") vb = vb.toUpperCase();
+
+            if (va < vb) return currentSort.dir === "asc" ? -1 : 1;
+            if (va > vb) return currentSort.dir === "asc" ? 1 : -1;
+            return 0;
+        });
+
+        renderTable(filtered);
+    }
+
+    function renderTable(list) {
+        tbody.innerHTML = "";
+        list.forEach((row, idx) => {
+            const tr = document.createElement("tr");
+
+            const indexCell = `<td class="text-muted small">${idx + 1}</td>`;
+            const symbolCell = `<td class="fw-semibold">${row.symbol || "-"}</td>`;
+            const allocCell  = `<td class="text-end">${row.alloc ? row.alloc.toFixed(2) + "%" : "-"}</td>`;
+            const mvCell     = `<td class="text-end">${formatMoney(row.marketValue)}</td>`;
+            const qtyCell    = `<td class="text-end">${row.qty ? row.qty.toFixed(4) : "-"}</td>`;
+            const avgCell    = `<td class="text-end">${row.avgPrice ? formatMoney(row.avgPrice) : "-"}</td>`;
+            const lastCell   = `<td class="text-end">${row.lastPrice ? formatMoney(row.lastPrice) : "-"}</td>`;
+            const plCell     = `<td class="text-end">${row.plDollar ? formatMoney(row.plDollar) : "$0.00"}</td>`;
+            const plPctCell  = `<td class="text-end">${row.plPct ? row.plPct.toFixed(2) + "%" : "0.00%"}</td>`;
+
+            tr.innerHTML = indexCell + symbolCell + allocCell + mvCell +
+                           qtyCell + avgCell + lastCell + plCell + plPctCell;
+            tbody.appendChild(tr);
+        });
+
+        countLabel.textContent = `${list.length} symbols`;
+    }
+
+    function formatMoney(value) {
+        if (!value || isNaN(value)) return "$0.00";
+        return "$" + value.toFixed(2);
+    }
+});
+</script>
+{% endblock %}

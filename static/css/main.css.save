@@ -1,0 +1,269 @@
+/* ===== Base ===== */
+
+:root {
+    --bg-body: #020617;
+    --bg-elevated: #020617;
+    --bg-card: #020617;
+    --border-subtle: #1f2937;
+    --text-main: #e5e7eb;
+    --text-muted: #9ca3af;
+    --accent-red: #f97373;
+    --accent-red-strong: #e11d48;
+    --accent-gold: #facc15;
+    --accent-green: #22c55e;
+}
+
+html, body {
+    height: 100%;
+}
+
+body.bg-body {
+    background-color: var(--bg-body);
+    color: var(--text-main);
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.main-header {
+    background: radial-gradient(circle at top left, #111827 0, #020617 55%);
+}
+
+.main-content {
+    min-height: calc(100vh - 96px - 64px);
+}
+
+.main-footer {
+    background-color: #020617;
+}
+
+/* ===== Navbar & brand ===== */
+
+.navbar {
+    background-color: transparent;
+}
+
+.logo-circle {
+    width: 36px;
+    height: 36px;
+    border-radius: 999px;
+    background: radial-gradient(circle at 30% 0, #facc15 0, #854d0e 60%, #020617 100%);
+    border: 1px solid rgba(250, 204, 21, 0.4);
+    box-shadow: 0 0 12px rgba(250, 204, 21, 0.35);
+}
+
+.logo-text {
+    font-weight: 700;
+    color: #0b1120;
+}
+
+.brand-main {
+    font-weight: 600;
+    font-size: 0.95rem;
+}
+
+.brand-sub {
+    font-size: 0.7rem;
+    color: var(--text-muted);
+}
+
+.navbar-dark .navbar-nav .nav-link {
+    font-size: 0.85rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+}
+
+.navbar-dark .navbar-nav .nav-link:hover,
+.navbar-dark .navbar-nav .nav-link.active {
+    color: #f9fafb;
+}
+
+/* ===== Buttons ===== */
+
+.btn-primary-esn {
+    background: linear-gradient(135deg, var(--accent-red-strong), #fb7185);
+    border-color: transparent;
+    color: #f9fafb;
+    box-shadow: 0 0 18px rgba(248, 113, 113, 0.35);
+}
+
+.btn-primary-esn:hover {
+    background: linear-gradient(135deg, #be123c, var(--accent-red-strong));
+    color: #f9fafb;
+}
+
+.bg-soft-gold {
+    background-color: rgba(250, 204, 21, 0.08);
+    border: 1px solid rgba(250, 204, 21, 0.35);
+}
+
+.text-gold {
+    color: var(--accent-gold);
+}
+
+/* ===== Hero ===== */
+
+.hero-section {
+    background: radial-gradient(circle at top left, #111827 0, #020617 55%);
+}
+
+.hero-title {
+    font-size: clamp(2.2rem, 3.2vw + 1.4rem, 3.4rem);
+    font-weight: 700;
+}
+
+.hero-subtitle {
+    font-size: 0.98rem;
+    color: var(--text-muted);
+    max-width: 36rem;
+}
+
+.gradient-text {
+    background: linear-gradient(120deg, #facc15, #fb7185, #38bdf8);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+/* ===== Terminal card ===== */
+
+.terminal-card {
+    border-radius: 1.25rem;
+    background: radial-gradient(circle at top left, #111827 0, #020617 55%);
+    border: 1px solid rgba(31, 41, 55, 0.9);
+    box-shadow: 0 20px 40px rgba(15, 23, 42, 0.9);
+}
+
+.window-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 999px;
+    display: inline-block;
+}
+
+.dot-red {
+    background-color: #f97373;
+}
+
+.dot-yellow {
+    background-color: #facc15;
+}
+
+.dot-green {
+    background-color: #22c55e;
+}
+
+.terminal-label {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+}
+
+.terminal-body {
+    font-size: 0.85rem;
+}
+
+.terminal-caption {
+    color: var(--text-muted);
+}
+
+.terminal-value {
+    font-weight: 600;
+}
+
+.terminal-divider {
+    border-top: 1px dashed rgba(55, 65, 81, 0.7);
+}
+
+.mini-card {
+    border-radius: 0.75rem;
+    border: 1px solid rgba(55, 65, 81, 0.9);
+    padding: 0.55rem 0.65rem;
+    background: radial-gradient(circle at top left, #111827 0, #020617 80%);
+}
+
+.mini-label {
+    font-size: 0.7rem;
+    color: var(--text-muted);
+}
+
+.mini-value {
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.mini-note {
+    font-size: 0.7rem;
+    color: var(--text-muted);
+}
+
+/* ===== Sections ===== */
+
+.section-title {
+    font-size: 1.4rem;
+    font-weight: 600;
+}
+
+.card-dark {
+    border-radius: 1rem;
+    background: radial-gradient(circle at top left, #020617 0, #020617 60%);
+    border: 1px solid rgba(31, 41, 55, 0.9);
+    box-shadow: 0 16px 30px rgba(15, 23, 42, 0.8);
+}
+
+.card-dark h5 {
+    font-weight: 600;
+}
+
+.card-dark p {
+    font-size: 0.85rem;
+}
+
+/* ===== Dots ===== */
+
+.dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    display: inline-block;
+}
+
+.dot-gold {
+    background-color: var(--accent-gold);
+}
+
+.dot-green {
+    background-color: var(--accent-green);
+}
+
+.dot-red {
+    background-color: var(--accent-red-strong);
+}
+
+/* ===== Footer ===== */
+
+.main-footer .small {
+    font-size: 0.75rem;
+}
+
+/* ===== Utilities ===== */
+
+.py-6 {
+    padding-top: 4rem !important;
+    padding-bottom: 4rem !important;
+}
+
+@media (max-width: 767.98px) {
+    .navbar-brand {
+        max-width: 70%;
+    }
+}
+/* --- NAVBAR TEK SATIR --- */
+.navbar-nav {
+    flex-wrap: nowrap !important;
+}
+
+.navbar-nav .nav-item {
+    white-space: nowrap !important;
+}
+
+.navbar {
+    overflow: hidden;
+}

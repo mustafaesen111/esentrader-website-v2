@@ -1,0 +1,358 @@
+{% extends "base.html" %}
+{% block title %}Portfolio – ESEN Global Invest{% endblock %}
+
+{% block content %}
+<section class="page-section">
+    <style>
+        /* --- Portfolio table styling (dark navy, homepage ile uyumlu) --- */
+        .portfolio-wrapper {
+            max-width: 1150px;
+            margin: 0 auto;
+        }
+
+        .portfolio-header-text {
+            color: #e5e7eb;
+            margin-bottom: 0.5rem;
+        }
+
+        .portfolio-subtitle {
+            color: #9ca3af;
+            font-size: 0.9rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .portfolio-table {
+            width: 100%;
+            border-collapse: collapse;
+            background: #020617; /* ana arka planla uyumlu koyu lacivert */
+            color: #e5e7eb;
+            border-radius: 8px;
+            overflow: hidden;
+            font-size: 0.9rem;
+        }
+
+        .portfolio-table thead {
+            background: #020617;
+        }
+
+        .portfolio-table thead tr {
+            background: linear-gradient(to right, #020617, #020617);
+        }
+
+        .portfolio-table th,
+        .portfolio-table td {
+            padding: 0.65rem 0.9rem;
+            border-bottom: 1px solid #111827;
+            text-align: right;
+            white-space: nowrap;
+        }
+
+        .portfolio-table th:first-child,
+        .portfolio-table td:first-child,
+        .portfolio-table th:nth-child(2),
+        .portfolio-table td:nth-child(2) {
+            text-align: left;
+        }
+
+        .portfolio-table tbody tr:nth-child(odd) {
+            background: #020617;
+        }
+
+        .portfolio-table tbody tr:nth-child(even) {
+            background: #030712;
+        }
+
+        .portfolio-table tbody tr:hover {
+            background: #111827;
+        }
+
+        .portfolio-table th {
+            font-weight: 600;
+            color: #f9fafb;
+            cursor: pointer;
+            user-select: none;
+            position: relative;
+        }
+
+        .portfolio-table th .sort-indicator {
+            font-size: 0.75rem;
+            margin-left: 0.3rem;
+            opacity: 0.6;
+        }
+
+        .portfolio-loading {
+            padding: 0.75rem 0.9rem;
+            color: #9ca3af;
+            font-size: 0.9rem;
+        }
+
+        .portfolio-error {
+            margin-top: 1rem;
+            padding: 0.9rem 1rem;
+            border-radius: 6px;
+            background: #7f1d1d;
+            color: #fee2e2;
+            font-size: 0.9rem;
+        }
+
+        .debug-json-wrapper {
+            margin-top: 1.5rem;
+            max-width: 1150px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        .debug-json-title {
+            color: #9ca3af;
+            font-size: 0.85rem;
+            margin-bottom: 0.25rem;
+        }
+
+        .debug-json-box {
+            background: #020617;
+            border-radius: 6px;
+            padding: 0.75rem 1rem;
+            color: #e5e7eb;
+            font-size: 0.8rem;
+            max-height: 260px;
+            overflow: auto;
+            border: 1px solid #111827;
+        }
+
+        .number-col {
+            font-variant-numeric: tabular-nums;
+        }
+    </style>
+
+    <div class="container px-3 px-md-4 portfolio-wrapper">
+        <h1 class="section-title portfolio-header-text">Portfolio</h1>
+        <p class="portfolio-subtitle">
+            Live portfolio structure, allocations and roles of each position. Data is streamed from the ESEN core pipe (IBKR).
+        </p>
+
+        <table class="portfolio-table" id="portfolio-table">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th data-sort="symbol">Symbol <span class="sort-indicator" data-sort-indicator="symbol">▼</span></th>
+                    <th data-sort="alloc">Alloc % <span class="sort-indicator" data-sort-indicator="alloc"></span></th>
+                    <th data-sort="mv">Market Value $ <span class="sort-indicator" data-sort-indicator="mv"></span></th>
+                    <th data-sort="qty">Qty <span class="sort-indicator" data-sort-indicator="qty"></span></th>
+                    <th data-sort="avg">Avg Price <span class="sort-indicator" data-sort-indicator="avg"></span></th>
+                    <th data-sort="last">Last Price <span class="sort-indicator" data-sort-indicator="last"></span></th>
+                    <th data-sort="plDollar">P/L $ <span class="sort-indicator" data-sort-indicator="plDollar"></span></th>
+                    <th data-sort="plPct">P/L % <span class="sort-indicator" data-sort-indicator="plPct"></span></th>
+                </tr>
+            </thead>
+            <tbody id="portfolio-body">
+                <tr>
+                    <td colspan="9" class="portfolio-loading">
+                        Loading portfolio from ESEN core pipe...
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+
+        <div id="portfolio-error" class="portfolio-error" style="display:none;"></div>
+    </div>
+
+    <div class="debug-json-wrapper">
+        <div class="debug-json-title">Debug JSON (geçici, sadece geliştirme için):</div>
+        <div class="debug-json-box">
+            <pre id="debug-json" style="margin:0;"></pre>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            const tbody = document.getElementById("portfolio-body");
+            const errorBox = document.getElementById("portfolio-error");
+            const debugPre = document.getElementById("debug-json");
+
+            let rowsData = [];
+            let currentSort = { key: "alloc", dir: "desc" }; // varsayılan: en yüksek Alloc % en üstte
+
+            function fmtUsd(v) {
+                if (v === null || v === undefined || isNaN(v)) return "$0.00";
+                return "$" + v.toFixed(2);
+            }
+
+            function fmtPct(v) {
+                if (v === null || v === undefined || isNaN(v)) return "0.00%";
+                return v.toFixed(2) + "%";
+            }
+
+            function fmtNum(v) {
+                if (v === null || v === undefined || isNaN(v)) return "0";
+                // küçük pozisyonlarda 4 ondalık, büyüklerde 2
+                if (Math.abs(v) < 1) return v.toFixed(4);
+                return v.toFixed(2);
+            }
+
+            function renderTable() {
+                if (!rowsData.length) {
+                    tbody.innerHTML = `
+                        <tr>
+                            <td colspan="9" class="portfolio-loading">
+                                No positions found.
+                            </td>
+                        </tr>`;
+                    return;
+                }
+
+                const sorted = [...rowsData].sort((a, b) => {
+                    const dir = currentSort.dir === "asc" ? 1 : -1;
+                    const key = currentSort.key;
+
+                    if (key === "symbol") {
+                        return a.symbol.localeCompare(b.symbol) * dir;
+                    }
+
+                    const av = a[key] ?? 0;
+                    const bv = b[key] ?? 0;
+                    return (av - bv) * dir;
+                });
+
+                tbody.innerHTML = sorted.map((row, idx) => `
+                    <tr>
+                        <td class="number-col">${idx + 1}</td>
+                        <td>${row.symbol}</td>
+                        <td class="number-col">${fmtPct(row.alloc)}</td>
+                        <td class="number-col">${fmtUsd(row.mv)}</td>
+                        <td class="number-col">${fmtNum(row.qty)}</td>
+                        <td class="number-col">${fmtUsd(row.avgPrice)}</td>
+                        <td class="number-col">${row.lastPrice !== null ? fmtUsd(row.lastPrice) : "-"}</td>
+                        <td class="number-col">${fmtUsd(row.plDollar)}</td>
+                        <td class="number-col">${fmtPct(row.plPct)}</td>
+                    </tr>
+                `).join("");
+            }
+
+            function setSort(key) {
+                if (currentSort.key === key) {
+                    currentSort.dir = currentSort.dir === "asc" ? "desc" : "asc";
+                } else {
+                    currentSort.key = key;
+                    currentSort.dir = (key === "symbol") ? "asc" : "desc";
+                }
+
+                document.querySelectorAll("[data-sort-indicator]").forEach(el => {
+                    const k = el.getAttribute("data-sort-indicator");
+                    if (k === key) {
+                        el.textContent = currentSort.dir === "asc" ? "▲" : "▼";
+                    } else {
+                        el.textContent = "";
+                    }
+                });
+
+                renderTable();
+            }
+
+            // Başlık tıklama olayları (sıralama)
+            document.querySelectorAll("#portfolio-table thead th[data-sort]").forEach(th => {
+                th.addEventListener("click", () => {
+                    const keyMap = {
+                        symbol: "symbol",
+                        alloc: "alloc",
+                        mv: "mv",
+                        qty: "qty",
+                        avg: "avgPrice",
+                        last: "lastPrice",
+                        plDollar: "plDollar",
+                        plPct: "plPct"
+                    };
+                    const sortKey = keyMap[th.getAttribute("data-sort")];
+                    if (sortKey) setSort(sortKey);
+                });
+            });
+
+            // İlk yüklemede ok işareti sadece Alloc % üzerinde olsun
+            document.querySelectorAll("[data-sort-indicator]").forEach(el => {
+                if (el.getAttribute("data-sort-indicator") === "alloc") {
+                    el.textContent = "▼";
+                } else {
+                    el.textContent = "";
+                }
+            });
+
+            // API'den veriyi çek
+            fetch("/api/portfolio")
+                .then(r => r.json())
+                .then(data => {
+                    debugPre.textContent = JSON.stringify(data, null, 2);
+
+                    if (!data || !data.positions) {
+                        errorBox.style.display = "block";
+                        errorBox.textContent = "IBKR pozisyonları okunamadı: beklenmeyen API cevabı.";
+                        tbody.innerHTML = "";
+                        return;
+                    }
+
+                    const positionsRoot = data.positions;
+                    const remote = positionsRoot.remote || positionsRoot;
+                    const positions = remote.positions || [];
+
+                    if (!Array.isArray(positions) || positions.length === 0) {
+                        tbody.innerHTML = `
+                            <tr>
+                                <td colspan="9" class="portfolio-loading">
+                                    Portfolio boş görünüyor.
+                                </td>
+                            </tr>`;
+                        return;
+                    }
+
+                    // Toplam market value hesapla
+                    let totalMv = 0;
+                    const enriched = positions.map(p => {
+                        const qty = Number(p.position ?? p.qty ?? 0);
+                        const avgPrice = Number(p.avgCost ?? p.avgPrice ?? 0);
+
+                        // Tercihen marketValue / mktValue, yoksa qty * avgPrice
+                        let mv = Number(
+                            p.marketValue ??
+                            p.mktValue ??
+                            (qty * avgPrice)
+                        );
+
+                        if (!isFinite(mv)) mv = 0;
+                        totalMv += mv;
+
+                        return {
+                            raw: p,
+                            symbol: String(p.symbol || p.localSymbol || "?"),
+                            qty,
+                            avgPrice,
+                            mv
+                        };
+                    });
+
+                    rowsData = enriched.map(p => {
+                        const alloc = totalMv > 0 ? (p.mv / totalMv) * 100 : 0;
+
+                        // Şimdilik P/L ve last price yok → 0 / null
+                        return {
+                            symbol: p.symbol,
+                            alloc,
+                            mv: p.mv,
+                            qty: p.qty,
+                            avgPrice: p.avgPrice,
+                            lastPrice: null,
+                            plDollar: 0,
+                            plPct: 0
+                        };
+                    });
+
+                    errorBox.style.display = "none";
+                    renderTable();
+                })
+                .catch(err => {
+                    console.error("PORTFOLIO ERROR:", err);
+                    errorBox.style.display = "block";
+                    errorBox.textContent = "IBKR pozisyonları okunamadı: " + err;
+                    tbody.innerHTML = "";
+                });
+        })();
+    </script>
+</section>
+{% endblock %}
